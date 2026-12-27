@@ -1,5 +1,10 @@
 # Changes
 
+## [0.3.1] - Development checkpoint
+
+- Require Git to confirm the project's worktree root before reading tags.
+- Preserve exact Git tag names containing Unicode line separators.
+
 ## [0.3.0] - Development checkpoint
 
 - Flag malformed first release headings and same-repository GitHub release URLs as invalid.

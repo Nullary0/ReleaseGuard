@@ -7,7 +7,7 @@ Check the version you plan to ship against the files in a Python or Node project
 Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
-python releaseguard.py 0.3.0
+python releaseguard.py 0.3.1
 ```
 
 This checks ReleaseGuard's own draft. You should see `OK` for the manifest and changelog. The draft can pass before a tag exists.
@@ -40,7 +40,7 @@ python releaseguard.py 2.4.0 ../my-project --repo owner/my-project --expect publ
 | --- | --- |
 | `--expect draft` | Default. The target tag is optional. |
 | `--expect published` | Require the exact tag `v2.4.0` for target `2.4.0`. Supply a tag source below. |
-| `--git` | Read local tag names at the project's Git worktree root. Requires Git. |
+| `--git` | Read exact local tag names at the project's verified Git worktree root. Requires Git. |
 | `--tags FILE` | Read a UTF-8 snapshot with one short tag name per line, such as `v2.4.0`. The path is relative to the working directory. Use this or `--git`. |
 | `--repo OWNER/NAME` | Identify which GitHub release links belong to this project. |
 | `--readme-version VERSION` | Set a different expected version for README pins and links. |
@@ -90,4 +90,4 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
-The 0.3.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+The 0.3.1 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).

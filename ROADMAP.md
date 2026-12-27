@@ -9,9 +9,11 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 
 - [x] **0.3.0** added explicit validation of the first release heading and same-repository GitHub release URLs. Regression tests cover malformed headings and tags, older changelog entries, valid links and stable pins during a prerelease.
 
+- [x] **0.3.1** fixed two local tag evidence false passes: discovery of enclosing repositories through an invalid Git marker, and Unicode line separators within a single tag. Added CLI regressions.
+
 ## In development
 
-- [ ] Review and validate the 0.3.0 checkpoint. Start from `dev`, run `python tests/test_cli.py -v` and `python releaseguard.py --json 0.3.0`, then compare the results with the recorded CI run. Finish when confirmed issues have a reproduction and backlog entry. This item tracks review.
+- [ ] Review and validate the current checkpoint against the Ubuntu and Windows CI runs. Investigate changelog fences: a closing marker indented four spaces must stay inside the example; otherwise an example heading can hide an actual mismatching release heading.
 - [ ] Verify macOS when a runner is available. The original job was still queued at the last check. The separate manual workflow may require registration on the default branch. Mark this complete when logs from a known commit show the full CLI suite and documented draft command passing on macOS.
 
 ## Planned

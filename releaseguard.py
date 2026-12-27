@@ -10,7 +10,7 @@ import subprocess
 import tomllib
 from urllib.parse import unquote
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 MAX_FILE_BYTES = 1024 * 1024
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = r"[A-Za-z0-9-]+"
@@ -215,12 +215,17 @@ def get_tags(args, report):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0")
         try:
-            result = subprocess.run(
-                ["git", "-C", str(args.root), "for-each-ref", "--format=%(refname:strip=2)", "refs/tags/"],
-                check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                env=env, timeout=10,
+            command = ["git", "-C", str(args.root)]
+            options = dict(stderr=subprocess.DEVNULL, env=env, timeout=10)
+            root = subprocess.check_output(
+                command + ["rev-parse", "--is-inside-work-tree", "--show-prefix"], **options
             )
-            return set(result.stdout.decode("utf-8").splitlines())
+            if root.splitlines() == [b"true", b""]:
+                result = subprocess.check_output(
+                    command + ["for-each-ref", "--format=%(refname:strip=2)", "refs/tags/"], **options
+                )
+                # Split the Git stream before decoding: Unicode separators can be part of a ref.
+                return {line.decode("utf-8") for line in result.splitlines()}
         except (OSError, UnicodeError, subprocess.SubprocessError):
             pass
     report.add("UNKNOWN", "git", "run at a Git worktree root or supply --tags FILE")

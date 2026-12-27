@@ -234,22 +234,53 @@ class AuditTests(unittest.TestCase):
         out = self.audit("1.2.3", READY, *REPO, "--git", code=1)
         self.assertIn("UNKNOWN git", out)
 
+    def git(self, root, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        return subprocess.check_output(
+            ["git", "-C", str(root), *args], encoding="utf-8", env=env
+        ).strip()
+
     def test_real_git_tag_listing_in_disposable_repository(self):
         root = self.copy_project()
-
-        def git(*args):
-            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-            return subprocess.check_output(
-                ["git", "-C", str(root), *args], text=True, env=env
-            ).strip()
-
-        git("init", "--quiet")
+        self.git(root, "init", "--quiet")
         args = ("1.2.3", root, *REPO, "--git", "--expect", "published")
         self.assertIn("FAIL git - v1.2.3 absent", self.audit(*args, code=1))
-        blob = git("hash-object", "-w", "README.md")
-        git("update-ref", "refs/tags/v1.2.3", blob)
+        blob = self.git(root, "hash-object", "-w", "README.md")
+        self.git(root, "update-ref", "refs/tags/v1.2.3", blob)
         self.assertIn("OK git - v1.2.3 present", self.audit(*args))
-        self.assertEqual(git("show-ref"), blob + " refs/tags/v1.2.3")
+        self.assertEqual(self.git(root, "show-ref"), blob + " refs/tags/v1.2.3")
+
+    def test_git_does_not_split_unicode_tag_names(self):
+        root = self.copy_project()
+        self.git(root, "init", "--quiet")
+        blob = self.git(root, "hash-object", "-w", "README.md")
+        self.git(root, "update-ref", "refs/tags/v1.2.3\u0085suffix", blob)
+        args = ("--json", "1.2.3", root, *REPO, "--expect", "published")
+        report = json.loads(self.audit(*args, "--git", code=1))
+        self.assertTrue(report["tag_evidence"]["available"])
+        self.assertIn({
+            "status": "FAIL", "location": "git", "check": "local_tag",
+            "message": "v1.2.3 absent from local evidence, check tag list or reference",
+        }, report["findings"])
+        tags = root / "tags.txt"
+        tags.write_text("v1.2.3\u0085suffix\n", encoding="utf-8")
+        snapshot = json.loads(self.audit(*args, "--tags", tags, code=1))
+        local_findings = lambda r: [(f["status"], f["message"]) for f in r["findings"]
+                                    if f["check"] == "local_tag"]
+        self.assertEqual(local_findings(report), local_findings(snapshot))
+
+    def test_git_ignores_enclosing_repository_with_invalid_marker(self):
+        root = self.copy_project()
+        parent = root.parent
+        self.git(parent, "init", "--quiet")
+        blob = self.git(parent, "hash-object", "-w", str(root / "README.md"))
+        self.git(parent, "update-ref", "refs/tags/v1.2.3", blob)
+        (root / ".git").mkdir()
+        args = ("--json", "1.2.3", root, *REPO, "--git", "--expect", "published")
+        report = json.loads(self.audit(*args, code=1))
+        self.assertFalse(report["tag_evidence"]["available"])
+        self.assertTrue(any(f["status"] == "UNKNOWN" and f["location"] == "git"
+                            for f in report["findings"]))
 
 
 if __name__ == "__main__":
