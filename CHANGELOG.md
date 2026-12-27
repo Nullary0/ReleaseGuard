@@ -1,5 +1,9 @@
 # Changes
 
+## [0.6.0] - Development checkpoint
+
+- Add an optional offline wheel metadata check for stale or contradictory release artifacts.
+
 ## [0.5.1] - Development checkpoint
 
 - Keep headings inside changelog code examples hidden when a closing fence is indented by four or more spaces.

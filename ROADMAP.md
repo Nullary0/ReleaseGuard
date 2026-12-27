@@ -17,9 +17,11 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 
 - [x] **0.5.1** fixed recognition of changelog closing fences and added direct and installed CLI regressions.
 
+- [x] **0.6.0** added an optional wheel metadata check with matching and stale build fixtures and bounded ZIP reads.
+
 ## In development
 
-- [ ] Review and validate the current checkpoint against the Ubuntu and Windows CI runs. Investigate changelog fences: a closing marker indented four spaces must stay inside the example; otherwise an example heading can hide an actual mismatching release heading.
+- [ ] Review and validate the current checkpoint against the Ubuntu and Windows CI runs.
 - [ ] Verify macOS when a runner is available. The original job was still queued at the last check. The separate manual workflow may require registration on the default branch. Mark this complete when logs from a known commit show the full CLI suite and documented draft command passing on macOS.
 
 ## Planned
@@ -28,7 +30,7 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 - [ ] **2. Later candidate — bind optional local evidence to a commit.** Specify which source, ref and commit each new input actually identifies. Start with a local annotated tag and a lightweight tag, and distinguish the tag object from the commit it names. A matching commit should pass, a different commit should produce a mismatch, and a name-only snapshot should leave the binding unknown. This depends on agreeing which commit the audit is meant to describe. Local agreement still leaves publication unverified.
 - [ ] **3. Candidate after the evidence rules settle — publish a copyable audit example for CI.** Use an explicit target and a local snapshot or Git checkout. Verify the example with a passing draft, a stale README pin that fails the job, and a shallow checkout that lacks required evidence. Include the exact exit codes and a way to review the JSON output in the job log. The example should require no secrets.
 - [ ] **4. Longer-term candidate — validate release exports from real collection workflows.** Pursue this only with a real, stable export format. An operator supplies the file offline and decides whether to trust its provenance. Test a correct repository, tag and commit, a contradictory record, and an incomplete record. Keep exported claims distinct from independent confirmation of publication. Commit-binding rules come first.
-- [ ] **5. Longer-term candidate — compare supported package metadata.** Start with one real build or dry-run manifest already produced by the project's tooling. Test agreement, a conflicting version and missing metadata. Document which formats are supported and preserve the distinction between package metadata and a published artifact. ReleaseGuard should consume local output without running package hooks or build scripts.
+- [ ] **5. Longer-term candidate — evaluate formats beyond the supported wheel check.** Start with one real build or dry-run manifest already produced by the project's tooling. Test agreement, a conflicting version and missing metadata. Document which formats are supported and preserve the distinction between package metadata and a published artifact. ReleaseGuard should consume local output without running package hooks or build scripts.
 
 ## Research / validation backlog
 

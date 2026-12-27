@@ -2,16 +2,20 @@
 
 import argparse
 from datetime import datetime
+from email.parser import HeaderParser
 import json
 import math
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import tomllib
 from urllib.parse import unquote
+from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile
+from zlib import error as ZlibError
 
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 MAX_FILE_BYTES = 1024 * 1024
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = r"[A-Za-z0-9-]+"
@@ -382,6 +386,104 @@ def check_release_export(args, report):
     report.add(status, "release export", message, check="release_evidence")
 
 
+MAX_WHEEL_BYTES = 16 * 1024 * 1024
+MAX_WHEEL_METADATA = 256 * 1024
+CORE_METADATA = {"1.0", "1.1", "1.2", "2.1", "2.2", "2.3", "2.4", "2.5", "2.6"}
+PACKAGE_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+
+
+def safe_wheel_member(name):
+    return (
+        "\\" not in name and ":" not in name
+        and not any(ord(char) < 32 or ord(char) == 127 for char in name)
+        and all(part not in {"", ".", ".."} for part in name.removesuffix("/").split("/"))
+    )
+
+
+def read_wheel_headers(path):
+    if path.is_symlink() or not path.is_file():
+        raise OSError("wheel must be a regular file")
+    with path.open("rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("wheel must be a regular file")
+        if info.st_size > MAX_WHEEL_BYTES:
+            return None, "wheel exceeds 16 MiB audit limit"
+        with ZipFile(stream) as archive:
+            members = archive.infolist()
+            if len(members) > 4096:
+                return None, "wheel exceeds 4096 members"
+            if any(not safe_wheel_member(member.orig_filename) for member in members):
+                raise ValueError("unsafe wheel member path")
+            candidates = [member for member in members if member.filename.endswith(".dist-info/METADATA")]
+            if not candidates:
+                return None, "wheel has no .dist-info/METADATA"
+            if len(candidates) != 1 or candidates[0].filename.count("/") != 1:
+                raise ValueError("expected one top-level .dist-info/METADATA")
+            metadata = candidates[0]
+            mode = (metadata.external_attr >> 16) if metadata.create_system == 3 else 0
+            if stat.S_IFMT(mode) not in {0, stat.S_IFREG} or metadata.flag_bits & 1:
+                raise ValueError("wheel METADATA must be a regular, unencrypted member")
+            if metadata.compress_type not in {ZIP_STORED, ZIP_DEFLATED}:
+                return None, "wheel METADATA compression is unsupported"
+            if max(metadata.file_size, metadata.compress_size) > MAX_WHEEL_METADATA:
+                return None, "wheel METADATA exceeds 256 KiB audit limit"
+            with archive.open(metadata) as entry:
+                content = entry.read(MAX_WHEEL_METADATA + 1)
+            if len(content) > MAX_WHEEL_METADATA:
+                return None, "wheel METADATA exceeds 256 KiB audit limit"
+            headers = HeaderParser().parsestr(content.decode("utf-8"))
+            if headers.defects:
+                raise ValueError("malformed wheel METADATA headers")
+            return headers, metadata.filename.split("/")[0]
+
+
+def audit_wheel(path, expected, project_name):
+    if path.suffix != ".whl":
+        return "INVALID", "supply a .whl file"
+    parts = path.stem.split("-")
+    if len(parts) not in {5, 6} or not PACKAGE_NAME.fullmatch(parts[0]):
+        return "INVALID", "wheel filename must contain the distribution, version and compatibility tags"
+    if any(not re.fullmatch(r"[A-Za-z0-9_.]+", part) for part in parts[2:]):
+        return "INVALID", "invalid wheel filename tags"
+    if len(parts) == 6 and parts[2][0] not in "0123456789":
+        return "INVALID", "wheel build tag must start with a digit"
+    try:
+        headers, location = read_wheel_headers(path)
+    except OSError:
+        return "UNKNOWN", "provide a readable regular wheel file"
+    except (BadZipFile, EOFError, RuntimeError, UnicodeError, ValueError, ZlibError):
+        return "INVALID", "invalid wheel archive or METADATA"
+    if headers is None:
+        return "UNKNOWN", location
+
+    fields = {}
+    for key in ("Metadata-Version", "Name", "Version"):
+        values = headers.get_all(key) or []
+        if not values:
+            return "UNKNOWN", f"wheel METADATA is missing {key}"
+        if len(values) != 1 or not values[0] or any(ord(c) < 32 or ord(c) == 127 for c in values[0]):
+            return "INVALID", f"invalid or duplicate wheel METADATA {key}"
+        fields[key] = values[0]
+    if fields["Metadata-Version"] not in CORE_METADATA:
+        return "UNKNOWN", "unsupported wheel Core Metadata version"
+    name, actual = fields["Name"], fields["Version"]
+    if not PACKAGE_NAME.fullmatch(name):
+        return "INVALID", "invalid wheel METADATA Name"
+    if not is_version(actual) or not is_version(parts[1]):
+        return "UNKNOWN", "wheel version requires normalization outside the exact SemVer audit"
+    if package_key(name) != package_key(parts[0]) or actual != parts[1]:
+        return "FAIL", "wheel filename disagrees with METADATA name or version"
+    dist_info = location.removesuffix(".dist-info").rsplit("-", 1)
+    if len(dist_info) != 2 or package_key(dist_info[0]) != package_key(name) or dist_info[1] != actual:
+        return "FAIL", "wheel .dist-info directory disagrees with METADATA name or version"
+    if project_name and package_key(name) != package_key(project_name):
+        return "FAIL", "wheel METADATA Name differs from the Python project name"
+    if actual != expected:
+        return "FAIL", f"wheel METADATA Version expected {expected}, found {actual}"
+    return "OK", f"wheel METADATA Version {expected}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--version", action="version", version=f"ReleaseGuard {VERSION}")
@@ -393,6 +495,7 @@ def main():
     parser.add_argument("--readme-version", type=version, help="intentional alternate README pin")
     parser.add_argument("--repo", help="GitHub OWNER/NAME for README release links")
     parser.add_argument("--release-evidence", type=Path, help="require an offline GitHub release export")
+    parser.add_argument("--wheel", type=Path, help="check the METADATA in a local Python wheel")
     parser.add_argument("--commit", help="expected full lowercase commit SHA for the release export")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--tags", type=Path, help="local UTF-8 tag snapshot")
@@ -417,6 +520,9 @@ def main():
     check_readme(args, names, tags, report)
     if args.release_evidence is not None:
         check_release_export(args, report)
+    if args.wheel is not None:
+        status, message = audit_wheel(args.wheel, args.target, names.get("pip"))
+        report.add(status, "wheel", message, check="wheel_metadata")
     return report.finish(args, source_name, tags)
 
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "releaseguard"
-version = "0.5.1"
+version = "0.6.0"
 description = "Audit a release version against local Python and Node project evidence"
 readme = "README.md"
 license = "MIT"

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
 CLI = HERE.parent / "releaseguard.py"
@@ -327,6 +328,52 @@ class AuditTests(unittest.TestCase):
         data["captured_at"] = "2026-02-30T12:00:00Z"
         path.write_text(json.dumps(data))
         self.check_export(path, "UNKNOWN", "invalid or incomplete")
+
+    def test_wheel_metadata(self):
+        root = self.copy_project()
+        args = ("1.2.3", root, *REPO, "--tags", root / "tags.txt")
+        for filename, version, name, expected, message in (
+            ("paper_boat-1.2.3", "1.2.3", "paper-boat", "OK", "Version 1.2.3"),
+            ("paper_boat-1.2.2", "1.2.2", "paper-boat", "FAIL", "expected 1.2.3, found 1.2.2"),
+            ("paper_boat-1.2.3", "1.2.2", "paper-boat", "FAIL", "filename disagrees"),
+            ("other-1.2.3", "1.2.3", "other", "FAIL", "Python project name"),
+            ("paper_boat-1.2.3rc1", "1.2.3rc1", "paper-boat", "UNKNOWN", "normalization"),
+        ):
+            with self.subTest(filename=filename, version=version, name=name):
+                path = root / f"{filename}-py3-none-any.whl"
+                with ZipFile(path, "w", ZIP_DEFLATED) as wheel:
+                    wheel.writestr(f"{filename}.dist-info/METADATA",
+                                   f"Metadata-Version: 2.4\nName: {name}\nVersion: {version}\n")
+                out = self.audit(*args, "--wheel", path, code=int(expected != "OK"))
+                self.assertIn(f"{expected} wheel", out)
+                self.assertIn(message, out)
+
+    def test_wheel_metadata_guards(self):
+        root = self.copy_project()
+        path = root / "paper_boat-1.2.3-py3-none-any.whl"
+        args = ("1.2.3", root, *REPO, "--tags", root / "tags.txt", "--wheel", path)
+        filename = "paper_boat-1.2.3.dist-info/METADATA"
+        metadata = "Metadata-Version: 2.4\nName: paper-boat\nVersion: 1.2.3\n"
+        self.assertIn("UNKNOWN wheel", self.audit(*args, code=1))
+        for label, extra, contents, status, compression in (
+            ("missing", None, None, "UNKNOWN", ZIP_DEFLATED),
+            ("ambiguous", "other-1.2.3.dist-info/METADATA", metadata, "INVALID", ZIP_DEFLATED),
+            ("outside", "../payload", metadata, "INVALID", ZIP_DEFLATED),
+            ("compression", None, metadata, "UNKNOWN", ZIP_BZIP2),
+            ("duplicate field", None, metadata + "Version: 1.2.3\n", "INVALID", ZIP_DEFLATED),
+            ("oversize", None, metadata + "x" * (256 * 1024), "UNKNOWN", ZIP_DEFLATED),
+            ("future", None, metadata.replace("2.4", "3.0"), "UNKNOWN", ZIP_DEFLATED),
+        ):
+            with self.subTest(label=label):
+                with ZipFile(path, "w", compression) as wheel:
+                    if contents is not None:
+                        wheel.writestr(filename, contents)
+                    if extra:
+                        wheel.writestr(extra, "ignored")
+                self.assertIn(status + " wheel", self.audit(*args, code=1))
+        with path.open("wb") as stream:
+            stream.truncate(16 * 1024 * 1024 + 1)
+        self.assertIn("wheel exceeds 16 MiB", self.audit(*args, code=1))
 
     def test_git_ignores_enclosing_repository(self):
         out = self.audit("1.2.3", READY, *REPO, "--git", code=1)

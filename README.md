@@ -7,7 +7,7 @@ Check the version you plan to ship against the files in a Python or Node project
 Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
-python releaseguard.py 0.5.1
+python releaseguard.py 0.6.0
 ```
 
 This checks ReleaseGuard's own draft. You should see `OK` for the manifest and changelog. The draft can pass before a tag exists.
@@ -33,7 +33,7 @@ The script above is ready to use from a checkout. If you prefer a `releaseguard`
 
 ```sh
 python -m pip wheel --no-deps --wheel-dir dist .
-python -m pip install --no-index --no-deps dist/releaseguard-0.5.1-py3-none-any.whl
+python -m pip install --no-index --no-deps dist/releaseguard-0.6.0-py3-none-any.whl
 releaseguard --version
 ```
 
@@ -104,6 +104,18 @@ Save a UTF-8 JSON object like the [lightweight example](tests/fixtures/ready/rel
 
 A non-draft prerelease can match a published expectation. In the report, `release_evidence` is `OK` when the records match as captured, `FAIL` when they contradict the expectation, or `UNKNOWN` when evidence is missing or invalid. Both failure and unknown exit with code 1. The top-level publication status stays `unverified`. The export may be stale and ReleaseGuard cannot authenticate it. A release's `target_commitish` plays no role in the comparison.
 
+## Check a local wheel before release
+
+Pass the built wheel you intend to ship. From this checkout, check a locally built ReleaseGuard wheel with
+
+```sh
+python releaseguard.py 0.6.0 --wheel dist/releaseguard-0.6.0-py3-none-any.whl
+```
+
+The check compares the wheel filename and top-level `.dist-info/METADATA` against the exact release target. It also compares the distribution name with the Python manifest when present. A stale wheel can fail while the source files pass.
+
+The audit reads one metadata member. It supports stored or deflated data, wheels up to 16 MiB and 4,096 members, and metadata up to 256 KiB. A Python version that needs PEP 440 normalization, such as `1.2.3rc1`, yields `UNKNOWN`. The check cannot verify the wheel's payload or publication. It reads the metadata without extracting files, installing the wheel or running build code. See the [wheel format](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) and [Core Metadata specification](https://packaging.python.org/en/latest/specifications/core-metadata/).
+
 ## Output and exit codes
 
 | Finding | Meaning |
@@ -127,4 +139,4 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
-The 0.5.1 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+The 0.6.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).

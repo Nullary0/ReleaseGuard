@@ -41,7 +41,22 @@ def check_wheel(directory):
     evidence = (*passing, "--commit", "1" * 40)
     fenced = shutil.copytree(ready, directory / "fenced project")
     shutil.copyfile(fixtures / "fence-changelog.md", fenced / "CHANGELOG.md")
+    source = directory / "wheel source"
+    source.mkdir()
+    for filename in ("pyproject.toml", "README.md", "CHANGELOG.md"):
+        shutil.copyfile(ROOT / filename, source / filename)
+    version = wheel.name.split("-")[1]
+    major, minor, patch = version.split(".")
+    newer_version = f"{major}.{minor}.{int(patch) + 1}"
+    newer = shutil.copytree(source, directory / "newer source")
+    for filename in ("pyproject.toml", "CHANGELOG.md"):
+        manifest = newer / filename
+        manifest.write_text(manifest.read_text(encoding="utf-8").replace(version, newer_version, 1),
+                            encoding="utf-8")
+
     cases = [
+        ("built wheel matches", (version, source, "--wheel", wheel), 0),
+        ("stale built wheel", ("--json", newer_version, newer, "--wheel", wheel), 1),
         ("four-space fence", ("1.2.3", fenced, *scope, "--tags", fenced / "tags.txt"), 1),
         ("version", ("--version",), 0),
         ("text pass", passing, 0),
@@ -67,6 +82,10 @@ def check_wheel(directory):
             != installed.stderr.replace("releaseguard.exe", "releaseguard").split()
         ):
             raise AssertionError(f"{name}: exit/output differs\n{direct}\n{installed}")
+        if name == "stale built wheel":
+            expected_message = f"wheel METADATA Version expected {newer_version}, found {version}"
+            if expected_message not in installed.stdout:
+                raise AssertionError(installed.stdout)
         print(f"PASS {name} (exit {expected})")
     print(f"Installed wheel matched the direct script in {len(cases)} cases.")
 
