@@ -36,6 +36,14 @@ Keep a record of sources, representative fixtures, competitor comparison, a mini
 - [ ] **Monorepos and additional ecosystems.** Evaluate actual requests and examples before supporting Cargo, Go, Maven or workspaces. Require an explicit release target and a meaningful fixture per ecosystem; postpone broad generic parsers.
 - [ ] **CI and report usefulness.** Trial the JSON/exit contract in a public synthetic release workflow. Determine whether concise Markdown or an installed command reduces setup friction; avoid a hosted service until real demand exists.
 
+### Research findings — 27 Dec 2026: exported release evidence
+
+**Decision: prototype an opt-in offline evidence contract only after local verification is stable.** A release record's `target_commitish` is not proof of the tagged commit; GitHub may ignore it when the tag already exists. The input should explicitly bind owner/repo, exact expected tag and full commit ID, capture timestamp, release state and the exact `refs/tags/<tag>` response. For annotated tags, resolve the typed object chain to a commit with a bounded traversal; verify every hop's identity. Report matched **as captured**, mismatch or unknown. A local tag or a bare `404` does not prove present-day remote publication. Keep the offline audit credential-free, with collection performed separately if the user chooses.
+
+Acceptance fixtures: lightweight tag; annotated tag with distinct object/commit IDs; wrong peeled commit despite matching target_commitish; missing object/ref, prefix collision, draft versus published and explicitly published prerelease. Compare the user setup steps against `gh release view`; prefer a tiny manifest or documented collector over an integrated network client.
+
+Sources: [GitHub releases API](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name), [Git refs](https://docs.github.com/en/rest/git/refs#get-a-reference), [annotated tag objects](https://docs.github.com/en/rest/git/tags#get-a-tag), [CLI release view](https://cli.github.com/manual/gh_release_view), [REST troubleshooting](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api).
+
 ## Deferred / out of scope
 
 - [ ] Automatic version bumps, tag creation, publishing and deployment are outside the audit's scope.
