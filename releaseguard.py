@@ -10,7 +10,7 @@ import subprocess
 import tomllib
 from urllib.parse import unquote
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 MAX_FILE_BYTES = 1024 * 1024
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = r"[A-Za-z0-9-]+"
@@ -170,15 +170,22 @@ def check_changelog(root, target, report):
         if marker:
             fence = marker[1][0] + "{" + str(len(marker[1])) + ",}"
             continue
-        heading = re.match(r"^ {0,3}##\s+(.+)", line)
+        heading = re.fullmatch(r" {0,3}##(?:[ \t]+(.*))?", line)
         if not heading:
             continue
-        token = heading[1].split(maxsplit=1)[0] if heading[1].strip() else ""
+        title = (heading[1] or "").split(maxsplit=1)
+        token = title[0] if title else ""
         if token.startswith("[") and token.endswith("]"):
             token = token[1:-1]
         if token.lower() == "unreleased":
             continue
-        report.compare(f"CHANGELOG.md:{n}", "first release", token.removeprefix("v"), target)
+        where = f"CHANGELOG.md:{n}"
+        actual = token.removeprefix("v")
+        if not is_version(actual):
+            report.add("INVALID", where, f"start the first release heading with {target} or [{target}]",
+                       check="first release")
+        else:
+            report.compare(where, "first release", actual, target)
         return
     report.add("UNKNOWN", "CHANGELOG.md", f"add a ## [{target}] heading")
 
@@ -236,8 +243,8 @@ PIN = re.compile(
     r"(?P<npm>(?:@[\w.-]+/)?[\w.-]+)@)(?P<value>[0-9][\w.+-]*)(?=$|[\s\x60'\"])"
 )
 LINK = re.compile(
-    r"https://github\.com/([^/\s]+/[^/\s]+)/releases/(?:tag|download)/"
-    r"([^/\s?#)>\x60'\"]+)"
+    r"https://github\.com/(?P<repo>[\w.-]+/[\w.-]+)/releases/(?P<kind>tag|download)"
+    r"(?P<path>/[^ \t\r\n?#)>\x60'\"]*)?(?=$|[\s?#)>\x60'\"])"
 )
 
 
@@ -270,13 +277,19 @@ def check_readme(args, names, tags, report):
         for link in LINK.finditer(line):
             if not args.repo:
                 report.add("UNKNOWN", where, "supply --repo OWNER/NAME to scope release links")
-            elif link[1].lower() == args.repo.lower():
+            elif link["repo"].lower() == args.repo.lower():
                 count += 1
-                tag = unquote(link[2])
+                path = (link["path"] or "").removeprefix("/")
+                raw_tag, slash, asset = path.partition("/")
+                tag = unquote(raw_tag)
+                valid_path = (not slash if link["kind"] == "tag" else bool(asset) and "/" not in asset)
+                if not valid_path or not tag.startswith("v") or not is_version(tag[1:]):
+                    report.add("INVALID", where, "use a GitHub release URL with a v-prefixed SemVer tag",
+                               check="release tag")
+                    continue
                 if tag != "v" + expected:
                     report.compare(where, "release tag", tag, "v" + expected)
-                if tag.startswith("v") and is_version(tag[1:]):
-                    check_tag(where, tag, tags, report)
+                check_tag(where, tag, tags, report)
     if not count:
         report.add("INFO", "README.md", "no matching pins or release links")
 

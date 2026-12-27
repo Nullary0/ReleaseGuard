@@ -1,5 +1,10 @@
 # Changes
 
+## [0.3.0] - Development checkpoint
+
+- Flag malformed first release headings and same-repository GitHub release URLs as invalid.
+- Keep valid version mismatches distinct from malformed evidence.
+
 ## [0.2.0] - Development checkpoint
 
 - Add a deterministic JSON audit report and a version command.

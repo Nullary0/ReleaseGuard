@@ -131,6 +131,34 @@ class AuditTests(unittest.TestCase):
         out = self.audit("1.2.3", root, *REPO, code=1)
         self.assertIn("FAIL CHANGELOG.md:4 - first release expected 1.2.3, found 1.2.30", out)
 
+    def test_malformed_first_heading_blocks_older_valid_release(self):
+        root = self.copy_project()
+        changelog = root / "CHANGELOG.md"
+        for heading in ("## [1.2.3", "## [1.2.3-rc.01]", "##"):
+            with self.subTest(heading=heading):
+                changelog.write_text(f"## [Unreleased]\n\n{heading}\n\n## [1.2.3]\n")
+                out = self.audit("1.2.3", root, *REPO, "--tags", root / "tags.txt", code=1)
+                self.assertIn("INVALID CHANGELOG.md:3", out)
+                self.assertNotIn("OK CHANGELOG.md", out)
+
+    def test_release_links_validate_path_and_semver(self):
+        root = self.copy_project()
+        readme = root / "README.md"
+        base = "https://github.com/sample/boat/releases/"
+        args = ("1.2.3", root, *REPO, "--tags", root / "tags.txt")
+        for path in ("tag", "tag/", "tag/v1.2.3-rc.01", "tag/v1.2.3/extra",
+                     "tag/v1.2.3%2Fextra", "download/v1.2.3/"):
+            with self.subTest(path=path):
+                readme.write_text(f"[Release]({base}{path})\n")
+                out = self.audit(*args, code=1)
+                self.assertIn("INVALID README.md:1", out)
+                self.assertNotIn("FAIL README.md", out)
+        readme.write_text(f"[Release]({base}tag/v1.2.3?from=docs)\n"
+                          f"[Download]({base}download/v1.2.3/boat.zip)\n")
+        out = self.audit(*args)
+        for line in (1, 2):
+            self.assertIn(f"OK README.md:{line} - v1.2.3 present", out)
+
     def test_unrelated_versions_and_unpinned_installs(self):
         root = self.copy_project()
         (root / "README.md").write_text("Python 3.11.0\nnpm i @sample/boat\npip install helper==0.1.0")
