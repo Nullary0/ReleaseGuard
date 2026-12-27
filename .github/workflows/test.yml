@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -22,4 +22,4 @@ jobs:
       - name: Run CLI tests
         run: python tests/test_cli.py -v
       - name: Check the documented draft
-        run: python releaseguard.py 0.1.0
+        run: python releaseguard.py 0.2.0

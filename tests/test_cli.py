@@ -1,5 +1,6 @@
 """Exercise the same script and arguments used in the README."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -27,7 +28,12 @@ class AuditTests(unittest.TestCase):
             self.assertIn("error:", proc.stderr)
         else:
             self.assertEqual(proc.stderr, "")
-            self.assertIn("publication unverified", proc.stdout)
+            if "--json" in args:
+                report = json.loads(proc.stdout)
+                self.assertEqual(report["publication"], "unverified")
+                self.assertEqual(report["exit_code"], code)
+            else:
+                self.assertIn("publication unverified", proc.stdout)
         return proc.stdout
 
     def copy_project(self):
@@ -111,7 +117,7 @@ class AuditTests(unittest.TestCase):
         (root / "package.json").write_text('{"version":"0.0.1","version":"1.2.3"}')
         out = self.audit("1.2.3", root, *REPO, code=1)
         self.assertIn("UNKNOWN pyproject.toml", out)
-        self.assertIn("FAIL package.json", out)
+        self.assertIn("INVALID package.json", out)
 
     def test_missing_manifest_docs_and_snapshot(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -129,6 +135,72 @@ class AuditTests(unittest.TestCase):
         root = self.copy_project()
         (root / "README.md").write_text("Python 3.11.0\nnpm i @sample/boat\npip install helper==0.1.0")
         self.assertIn("no matching pins", self.audit("1.2.3", root))
+
+    def test_version_matches_manifest(self):
+        import tomllib
+
+        with (CLI.parent / "pyproject.toml").open("rb") as stream:
+            version = tomllib.load(stream)["project"]["version"]
+        out = subprocess.check_output([sys.executable, str(CLI), "--version"], text=True)
+        self.assertEqual(out, f"ReleaseGuard {version}\n")
+
+    def test_json_report_is_deterministic_and_reports_local_evidence(self):
+        args = ("--json", "1.2.3", READY, *REPO, "--expect", "published",
+                "--tags", READY / "tags.txt")
+        out = self.audit(*args)
+        self.assertEqual(out, self.audit(*args))
+        report = json.loads(out)
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["expectation"], "published")
+        self.assertEqual(report["tag_evidence"], {"source": "snapshot", "available": True})
+        self.assertIn({
+            "status": "OK", "location": "README.md:8", "check": "local_tag",
+            "message": "v1.2.3 present in local evidence",
+        }, report["findings"])
+
+    def test_json_keeps_invalid_unknown_and_drift_distinct(self):
+        root = self.copy_project()
+        (root / "CHANGELOG.md").write_text("## 1.2.4\n\n## 1.2.3\n")
+        (root / "tags.txt").write_text("v1.2.3\nrefs/tags/v1.2.4\n")
+        args = ("--json", "1.2.3", root, *REPO, "--expect", "published",
+                "--tags", root / "tags.txt")
+        for invalid in ('{"version":', '{"version":"1.2.3","ignored":NaN}',
+                        '{"version":"1.2.3","ignored":Infinity}',
+                        '{"version":"1.2.3","ignored":-Infinity}',
+                        '{"version":"1.2.3","ignored":1e999}'):
+            with self.subTest(invalid=invalid):
+                (root / "package.json").write_text(invalid)
+                report = json.loads(self.audit(*args, code=1))
+                self.assertFalse(report["tag_evidence"]["available"])
+                checks = {(f["location"], f["status"]) for f in report["findings"]}
+                self.assertIn(("CHANGELOG.md:1", "FAIL"), checks)
+                self.assertTrue(any(p.startswith("package.json") and s == "INVALID" for p, s in checks))
+                self.assertIn(("snapshot", "INVALID"), checks)
+                self.assertIn(("snapshot", "UNKNOWN"), checks)
+
+    def test_historical_link_can_exist_and_still_drift(self):
+        root = self.copy_project()
+        with (root / "README.md").open("a") as stream:
+            stream.write("\n[Old](https://github.com/sample/boat/releases/tag/v1.2.2)\n")
+        args = ("--json", "1.2.3", root, *REPO, "--tags", root / "tags.txt")
+        report = json.loads(self.audit(*args, code=1))
+        checks = {(f["check"], f["status"]) for f in report["findings"] if f["location"] == "README.md:10"}
+        self.assertEqual(checks, {("release tag", "FAIL"), ("local_tag", "OK")})
+
+    def test_json_stable_pin_is_explicit(self):
+        args = ("--json", RC, PREVIEW, *REPO, "--tags", PREVIEW / "tags.txt",
+                "--readme-version", "1.2.3")
+        report = json.loads(self.audit(*args))
+        self.assertEqual(report["readme_version"], "1.2.3")
+        self.assertFalse(any(f["status"] in {"FAIL", "INVALID", "UNKNOWN"} for f in report["findings"]))
+
+    def test_oversize_snapshot_is_unknown_even_if_it_starts_with_target(self):
+        root = self.copy_project()
+        tags = root / "tags.txt"
+        tags.write_bytes(b"v1.2.3\n" + b"x" * (1024 * 1024))
+        out = self.audit("1.2.3", root, *REPO, "--tags", tags, "--expect", "published", code=1)
+        self.assertIn("UNKNOWN tags.txt - file exceeds 1 MiB", out)
+        self.assertNotIn("v1.2.3 present", out)
 
     def test_git_ignores_enclosing_repository(self):
         out = self.audit("1.2.3", READY, *REPO, "--git", code=1)

@@ -1,5 +1,11 @@
 # Changes
 
+## [0.2.0] - Development checkpoint
+
+- Add a deterministic JSON audit report and a version command.
+- Distinguish invalid input, missing evidence and confirmed mismatches while preserving exit codes.
+- Limit input file reads and reject malformed snapshots and nonfinite JSON numbers.
+
 ## [0.1.0] - Development prototype
 
 - Check an explicit release version against static Python and Node manifests and the first release heading.

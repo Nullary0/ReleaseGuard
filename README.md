@@ -7,7 +7,7 @@ Check the version you plan to ship against the files in a Python or Node project
 Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
-python releaseguard.py 0.1.0
+python releaseguard.py 0.2.0
 ```
 
 This checks ReleaseGuard's own draft. You should see `OK` for the manifest and changelog. The draft can pass before a tag exists.
@@ -65,10 +65,29 @@ This passes. Remove `--readme-version 1.2.3` and the old pin fails. A prerelease
 - `README.md` must exist. The line scanner looks for a project package as the first argument of `pip install name==X.Y.Z`, `pip3 install name==X.Y.Z`, `npm install name@X.Y.Z` or `npm i name@X.Y.Z`. It includes code examples and scoped npm names. Unrelated packages and unpinned commands can stay unchanged.
 - For GitHub URLs containing `/releases/tag/` or `/releases/download/`, supply `--repo`. Links for other projects are ignored. Every matching link needs a tag in local evidence, even during a draft. The scanner treats all such links as current, including links in historical notes.
 
-The scanner doesn't parse shell syntax, flags before package names, split commands, other package managers or arbitrary Markdown. A README without recognized references gets an informational line. Files must be regular UTF-8 files. A manifest line number appears only when the version key is unambiguous.
+The scanner doesn't parse shell syntax, flags before package names, split commands, other package managers or arbitrary Markdown. A README without recognized references gets an informational line. Each input must be a regular UTF-8 file at most 1 MiB in size. A manifest line number appears only when the version key is unambiguous.
 
-Exit code **0** means the required local checks passed. **1** means a mismatch (`FAIL`) or missing evidence (`UNKNOWN`). **2** means the command needs correction. Run `python releaseguard.py --help` for syntax.
+## Output and exit codes
+
+| Finding | Meaning |
+| --- | --- |
+| `FAIL` | A supported value disagrees with the target or a tag is absent from the supplied local list. |
+| `INVALID` | A required value or file has an invalid format. |
+| `UNKNOWN` | The evidence is missing, unreadable or unsupported. |
+| `OK` | The check passed using the supplied evidence. |
+| `INFO` | An optional check or a note about the scan. |
+
+Exit code **0** means the required local checks passed. **1** means the report contains a `FAIL`, `INVALID` or `UNKNOWN`. **2** means the command needs correction.
+
+```sh
+python releaseguard.py --version
+python releaseguard.py --json 1.2.3 tests/fixtures/ready --repo sample/boat --expect published --tags tests/fixtures/ready/tags.txt
+```
+
+With `--json`, a completed audit writes one JSON object to stdout. Schema version 1 includes the target, expectation, effective README version, tool version, publication, tag evidence, exit code and ordered findings. Each finding has a `status`, `location`, `check` and `message`. Command usage errors still go to stderr and produce no report.
+
+The `publication` value is always `unverified`. Use `tag_evidence.available` to distinguish a usable local list, which can be empty, from missing or invalid evidence. Findings with `check: "local_tag"` describe membership in that list.
 
 ## Project
 
-The 0.1.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+The 0.2.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).

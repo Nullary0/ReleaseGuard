@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -9,6 +10,8 @@ import subprocess
 import tomllib
 from urllib.parse import unquote
 
+VERSION = "0.2.0"
+MAX_FILE_BYTES = 1024 * 1024
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = r"[A-Za-z0-9-]+"
 SEMVER = re.compile(
@@ -18,41 +21,82 @@ SEMVER = re.compile(
 )
 
 
-def version(value):
+def is_version(value):
     match = SEMVER.fullmatch(value)
-    if match:
-        parts = (match["pre"] or "").split(".")
-        if not any(p.isdigit() and len(p) > 1 and p.startswith("0") for p in parts):
-            return value
+    if not match:
+        return False
+    parts = (match["pre"] or "").split(".")
+    return not any(p.isdigit() and len(p) > 1 and p.startswith("0") for p in parts)
+
+
+def version(value):
+    if is_version(value):
+        return value
     raise argparse.ArgumentTypeError("use exact SemVer, e.g. 1.2.3 or 1.2.3-rc.1")
 
 
 class Report:
     def __init__(self):
-        self.failed = False
+        self.findings = []
 
-    def add(self, status, location, message):
-        print(f"{status} {location} - {message}")
-        if status in {"FAIL", "UNKNOWN"}:
-            self.failed = True
+    def add(self, status, location, message, *, check="evidence"):
+        self.findings.append(dict(status=status, location=location, check=check, message=message))
 
     def compare(self, location, field, actual, expected):
+        prefix = "v" if expected.startswith("v") else ""
         if actual == expected:
-            self.add("OK", location, f"{field} {expected}")
+            self.add("OK", location, f"{field} {expected}", check=field)
+        elif isinstance(actual, str) and actual.startswith(prefix) and is_version(actual[len(prefix):]):
+            self.add("FAIL", location, f"{field} expected {expected}, found {actual}", check=field)
         else:
-            found = "invalid version"
-            if isinstance(actual, str) and SEMVER.fullmatch(actual.removeprefix("v")):
-                found = actual
-            self.add("FAIL", location, f"{field} expected {expected}, found {found}")
+            self.add("INVALID", location, f"{field} expected {expected}, found invalid version", check=field)
+
+    def finish(self, args, tag_source, tags):
+        statuses = {finding["status"] for finding in self.findings}
+        code = int(bool(statuses & {"FAIL", "UNKNOWN", "INVALID"}))
+        if args.json:
+            print(json.dumps({
+                "schema_version": 1,
+                "tool_version": VERSION,
+                "target": args.target,
+                "expectation": args.expect,
+                "readme_version": args.readme_version or args.target,
+                "publication": "unverified",
+                "tag_evidence": {"source": tag_source, "available": tags is not None},
+                "exit_code": code,
+                "findings": self.findings,
+            }, indent=2, allow_nan=False))
+        else:
+            print(f"Target {args.target} ({args.expect}) | publication unverified")
+            for finding in self.findings:
+                print("{status} {location} - {message}".format(**finding))
+        return code
 
 
 def read(path, report):
     try:
         if not path.is_symlink() and path.is_file():
-            return path.read_text(encoding="utf-8-sig")
-    except (OSError, UnicodeError):
+            with path.open("rb") as stream:
+                data = stream.read(MAX_FILE_BYTES + 1)
+            if len(data) > MAX_FILE_BYTES:
+                report.add("UNKNOWN", path.name, "file exceeds 1 MiB audit limit")
+            else:
+                return data.decode("utf-8-sig")
+            return None
+    except UnicodeError:
+        report.add("INVALID", path.name, "file must be UTF-8")
+        return None
+    except OSError:
         pass
     report.add("UNKNOWN", path.name, "provide a readable regular UTF-8 file")
+    return None
+
+
+def finite_json_number(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("nonfinite JSON number")
+    return number
 
 
 def unique_keys(items):
@@ -86,14 +130,16 @@ def manifests(root, target, report):
             if python:
                 data = tomllib.loads(text).get("project")
             else:
-                data = json.loads(text, object_pairs_hook=unique_keys)
+                data = json.loads(text, object_pairs_hook=unique_keys,
+                                  parse_constant=finite_json_number, parse_float=finite_json_number)
         except (ValueError, RecursionError) as error:
             line = getattr(error, "lineno", None)
             where = f"{filename}:{line}" if line else filename
-            report.add("FAIL", where, "fix malformed manifest or duplicate keys")
+            report.add("INVALID", where, "fix malformed manifest, duplicate keys or nonfinite numbers")
             continue
         if not isinstance(data, dict):
-            report.add("UNKNOWN", filename, f"provide a static {field}")
+            status = "UNKNOWN" if python and data is None else "INVALID"
+            report.add(status, filename, f"provide a table or object with a static {field}")
             continue
         name = data.get("name")
         if isinstance(name, str) and name:
@@ -137,14 +183,23 @@ def check_changelog(root, target, report):
     report.add("UNKNOWN", "CHANGELOG.md", f"add a ## [{target}] heading")
 
 
+def valid_tag_name(tag):
+    if tag in {"@", "HEAD"} or tag.startswith("refs/") or tag.endswith("."):
+        return False
+    if ".." in tag or "@{" in tag or re.search(r"[\x00-\x20\x7f~^:?*\[\\]", tag):
+        return False
+    return all(part and not part.startswith(".") and not part.endswith(".lock")
+               for part in tag.split("/"))
+
+
 def get_tags(args, report):
     if args.tags is not None:
         text = read(args.tags, report)
         if text is None:
             return None
-        tags = {line for line in text.splitlines() if line}
-        if any(re.search(r"\s", tag) or tag.startswith("refs/") for tag in tags):
-            report.add("UNKNOWN", "snapshot", "supply one short tag name per line")
+        tags = {line for line in text.replace("\r\n", "\n").split("\n") if line}
+        if any(not valid_tag_name(tag) for tag in tags):
+            report.add("INVALID", "snapshot", "supply one short tag name per line")
             return None
         return tags
     if not args.git:
@@ -167,13 +222,13 @@ def get_tags(args, report):
 
 def check_tag(where, tag, tags, report, *, required=True):
     if tags is not None and tag in tags:
-        report.add("OK", where, f"{tag} present in local evidence")
+        report.add("OK", where, f"{tag} present in local evidence", check="local_tag")
     elif not required:
-        report.add("INFO", where, f"{tag} optional for draft")
+        report.add("INFO", where, f"{tag} optional for draft", check="local_tag")
     elif tags is None:
-        report.add("UNKNOWN", where, f"verify {tag} with --tags FILE or --git")
+        report.add("UNKNOWN", where, f"verify {tag} with --tags FILE or --git", check="local_tag")
     else:
-        report.add("FAIL", where, f"{tag} absent from local evidence, check tag list or reference")
+        report.add("FAIL", where, f"{tag} absent from local evidence, check tag list or reference", check="local_tag")
 
 
 PIN = re.compile(
@@ -220,7 +275,7 @@ def check_readme(args, names, tags, report):
                 tag = unquote(link[2])
                 if tag != "v" + expected:
                     report.compare(where, "release tag", tag, "v" + expected)
-                if tag.startswith("v") and SEMVER.fullmatch(tag[1:]):
+                if tag.startswith("v") and is_version(tag[1:]):
                     check_tag(where, tag, tags, report)
     if not count:
         report.add("INFO", "README.md", "no matching pins or release links")
@@ -228,6 +283,8 @@ def check_readme(args, names, tags, report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--version", action="version", version=f"ReleaseGuard {VERSION}")
+    parser.add_argument("--json", action="store_true", help="emit a structured audit report")
     parser.add_argument("target", type=version, help="exact X.Y.Z, optionally with prerelease/build")
     parser.add_argument("root", nargs="?", type=Path, default=Path("."), help="project root")
     parser.add_argument("--expect", choices=("draft", "published"), default="draft",
@@ -244,14 +301,13 @@ def main():
         parser.error("provide a project directory")
 
     report = Report()
-    print(f"Target {args.target} ({args.expect}) | publication unverified")
     names = manifests(args.root, args.target, report)
     check_changelog(args.root, args.target, report)
     tags = get_tags(args, report)
     source_name = "git" if args.git else "snapshot" if args.tags else "tag"
     check_tag(source_name, "v" + args.target, tags, report, required=args.expect == "published")
     check_readme(args, names, tags, report)
-    return int(report.failed)
+    return report.finish(args, source_name, tags)
 
 
 if __name__ == "__main__":
