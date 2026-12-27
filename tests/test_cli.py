@@ -230,6 +230,81 @@ class AuditTests(unittest.TestCase):
         self.assertIn("UNKNOWN tags.txt - file exceeds 1 MiB", out)
         self.assertNotIn("v1.2.3 present", out)
 
+    def check_export(self, path, status, message, *, commit="1" * 40):
+        out = self.audit("--json", "1.2.3", READY, *REPO, "--expect", "published",
+                         "--tags", READY / "tags.txt", "--release-evidence", path,
+                         "--commit", commit, code=int(status != "OK"))
+        report = json.loads(out)
+        findings = [f for f in report["findings"] if f["check"] == "release_evidence"]
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["status"], status)
+        self.assertIn(message, findings[0]["message"])
+
+    def test_export_binds_lightweight_and_nested_annotated_tags(self):
+        for kind in ("lightweight", "annotated"):
+            self.check_export(READY / f"release-{kind}.json", "OK", "matched as captured")
+
+    def test_export_requires_full_commit_and_published_expectation(self):
+        evidence = READY / "release-lightweight.json"
+        self.audit("1.2.3", READY, *REPO, "--release-evidence", evidence, code=2)
+        self.audit("1.2.3", READY, *REPO, "--expect", "published",
+                   "--release-evidence", evidence, "--commit", "123abcd", code=2)
+        self.audit("1.2.3", READY, *REPO, "--expect", "published",
+                   "--commit", "1" * 40, code=2)
+
+    def test_export_wrong_commit_ignores_target_commitish(self):
+        root = self.copy_project()
+        path = root / "release-annotated.json"
+        data = json.loads(path.read_text())
+        data["release"]["target_commitish"] = "9" * 40
+        path.write_text(json.dumps(data))
+        self.check_export(path, "FAIL", "resolves to", commit="9" * 40)
+
+    def test_export_draft_and_published_prerelease(self):
+        root = self.copy_project()
+        path = root / "release-lightweight.json"
+        data = json.loads(path.read_text())
+        data["release"].update(draft=True, published_at=None)
+        path.write_text(json.dumps(data))
+        self.check_export(path, "FAIL", "draft release")
+        data["release"].update(draft=False, prerelease=True, published_at=data["captured_at"])
+        path.write_text(json.dumps(data))
+        self.check_export(path, "OK", "prerelease matched as captured")
+
+    def test_export_rejects_other_repository_release_and_ref(self):
+        root = self.copy_project()
+        path = root / "release-lightweight.json"
+        for field, value, message in (
+            (("repository",), "sample/other", "repository differs"),
+            (("release", "tag_name"), "v1.2.30", "release record does not name"),
+            (("ref", "ref"), "refs/tags/v1.2.30", "ref record does not name"),
+        ):
+            with self.subTest(field=field):
+                data = json.loads((READY / path.name).read_text())
+                if len(field) == 1:
+                    data[field[0]] = value
+                else:
+                    data[field[0]][field[1]] = value
+                path.write_text(json.dumps(data))
+                self.check_export(path, "FAIL", message)
+
+    def test_export_missing_or_invalid_chain_remains_unknown(self):
+        root = self.copy_project()
+        path = root / "release-annotated.json"
+        self.check_export(root / "absent.json", "UNKNOWN", "export unavailable")
+        original = json.loads(path.read_text())["tag_objects"]
+        cycle = [original[0], {"sha": "3" * 40, "object": {"type": "tag", "sha": "2" * 40}}]
+        for chain in ([], original[:1], original[::-1], cycle, original * 5, original + original):
+            with self.subTest(chain=chain):
+                data = json.loads((READY / path.name).read_text())
+                data["tag_objects"] = chain
+                path.write_text(json.dumps(data))
+                self.check_export(path, "UNKNOWN", "invalid or incomplete")
+        data = json.loads((READY / path.name).read_text())
+        data["captured_at"] = "2026-02-30T12:00:00Z"
+        path.write_text(json.dumps(data))
+        self.check_export(path, "UNKNOWN", "invalid or incomplete")
+
     def test_git_ignores_enclosing_repository(self):
         out = self.audit("1.2.3", READY, *REPO, "--git", code=1)
         self.assertIn("UNKNOWN git", out)

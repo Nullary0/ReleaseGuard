@@ -1,6 +1,7 @@
 """Read-only checks for a single, explicit release version."""
 
 import argparse
+from datetime import datetime
 import json
 import math
 import os
@@ -10,7 +11,7 @@ import subprocess
 import tomllib
 from urllib.parse import unquote
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 MAX_FILE_BYTES = 1024 * 1024
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = r"[A-Za-z0-9-]+"
@@ -106,6 +107,11 @@ def unique_keys(items):
     return result
 
 
+def load_json(text):
+    return json.loads(text, object_pairs_hook=unique_keys,
+                      parse_constant=finite_json_number, parse_float=finite_json_number)
+
+
 def version_location(path, text):
     # A parser supplies the value. Only show a line for an unambiguous key.
     pattern = r'^\s*version\s*=' if path.suffix == ".toml" else r'"version"\s*:'
@@ -130,8 +136,7 @@ def manifests(root, target, report):
             if python:
                 data = tomllib.loads(text).get("project")
             else:
-                data = json.loads(text, object_pairs_hook=unique_keys,
-                                  parse_constant=finite_json_number, parse_float=finite_json_number)
+                data = load_json(text)
         except (ValueError, RecursionError) as error:
             line = getattr(error, "lineno", None)
             where = f"{filename}:{line}" if line else filename
@@ -299,6 +304,84 @@ def check_readme(args, names, tags, report):
         report.add("INFO", "README.md", "no matching pins or release links")
 
 
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
+REPOSITORY = re.compile(r"[\w.-]+/[\w.-]+")
+UTC_TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z")
+MAX_TAG_OBJECTS = 8
+
+
+def utc_time(value):
+    if not isinstance(value, str) or not UTC_TIME.fullmatch(value):
+        raise ValueError("use a UTC timestamp ending in Z")
+    return datetime.fromisoformat(value)
+
+
+def peel_exported_ref(ref, objects):
+    if not isinstance(objects, list) or len(objects) > MAX_TAG_OBJECTS:
+        raise ValueError("supply up to eight ordered annotated tag objects")
+    pointer = ref["object"]
+    seen = set()
+    for obj in objects:
+        if pointer["type"] != "tag":
+            raise ValueError("unexpected object after tag resolution")
+        sha = pointer["sha"]
+        if not COMMIT_SHA.fullmatch(sha) or sha in seen or obj["sha"] != sha:
+            raise ValueError("annotated tag chain has a broken or repeated object ID")
+        seen.add(sha)
+        pointer = obj["object"]
+    if pointer["type"] != "commit" or not COMMIT_SHA.fullmatch(pointer["sha"]):
+        raise ValueError("tag chain must resolve to a full commit SHA")
+    return pointer["sha"]
+
+
+def match_release_export(data, args):
+    tag = "v" + args.target
+    if type(data["schema_version"]) is not int or data["schema_version"] != 1:
+        raise ValueError("unsupported release evidence schema")
+    repo = data["repository"]
+    if not REPOSITORY.fullmatch(repo):
+        raise ValueError("invalid repository in export")
+    if repo.lower() != args.repo.lower():
+        return "FAIL", "export repository differs from --repo"
+
+    captured = data["captured_at"]
+    capture_time = utc_time(captured)
+    release = data["release"]
+    if not isinstance(release["tag_name"], str) or not valid_tag_name(release["tag_name"]):
+        raise ValueError("invalid release tag in export")
+    if release["tag_name"] != tag:
+        return "FAIL", f"release record does not name {tag}"
+    if type(release["draft"]) is not bool or type(release["prerelease"]) is not bool:
+        raise ValueError("draft and prerelease must be booleans")
+    if release["draft"]:
+        return "FAIL", "export describes a draft release"
+    if utc_time(release["published_at"]) > capture_time:
+        raise ValueError("publication timestamp follows capture timestamp")
+
+    ref = data["ref"]
+    name = ref["ref"]
+    if not isinstance(name, str) or not name.startswith("refs/tags/") or not valid_tag_name(name[10:]):
+        raise ValueError("supply an exact refs/tags/<tag> record")
+    if name != "refs/tags/" + tag:
+        return "FAIL", f"ref record does not name refs/tags/{tag}"
+    commit = peel_exported_ref(ref, data["tag_objects"])
+    if commit != args.commit:
+        return "FAIL", f"exported {tag} resolves to {commit}, expected {args.commit}"
+    state = "prerelease" if release["prerelease"] else "release"
+    return "OK", f"{state} matched as captured at {captured} for {tag} and {commit}"
+
+
+def check_release_export(args, report):
+    text = read(args.release_evidence, report)
+    status, message = "UNKNOWN", "release export unavailable"
+    if text is not None:
+        try:
+            status, message = match_release_export(load_json(text), args)
+        except (KeyError, TypeError, ValueError, RecursionError):
+            message = "release export is invalid or incomplete; supply schema version 1 and a complete tag chain"
+    report.add(status, "release export", message, check="release_evidence")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--version", action="version", version=f"ReleaseGuard {VERSION}")
@@ -309,12 +392,19 @@ def main():
                         help="require target tag for published (default: draft)")
     parser.add_argument("--readme-version", type=version, help="intentional alternate README pin")
     parser.add_argument("--repo", help="GitHub OWNER/NAME for README release links")
+    parser.add_argument("--release-evidence", type=Path, help="require an offline GitHub release export")
+    parser.add_argument("--commit", help="expected full lowercase commit SHA for the release export")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--tags", type=Path, help="local UTF-8 tag snapshot")
     source.add_argument("--git", action="store_true", help="read local tags at the project root")
     args = parser.parse_args()
-    if args.repo is not None and not re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo):
+    if args.repo is not None and not REPOSITORY.fullmatch(args.repo):
         parser.error("--repo requires OWNER/NAME")
+    if args.release_evidence is not None:
+        if not args.repo or args.expect != "published" or not COMMIT_SHA.fullmatch(args.commit or ""):
+            parser.error("--release-evidence requires --expect published, --repo and a full lowercase --commit SHA")
+    elif args.commit is not None:
+        parser.error("--commit requires --release-evidence")
     if not args.root.is_dir():
         parser.error("provide a project directory")
 
@@ -325,6 +415,8 @@ def main():
     source_name = "git" if args.git else "snapshot" if args.tags else "tag"
     check_tag(source_name, "v" + args.target, tags, report, required=args.expect == "published")
     check_readme(args, names, tags, report)
+    if args.release_evidence is not None:
+        check_release_export(args, report)
     return report.finish(args, source_name, tags)
 
 

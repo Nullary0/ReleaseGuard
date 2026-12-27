@@ -7,7 +7,7 @@ Check the version you plan to ship against the files in a Python or Node project
 Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
-python releaseguard.py 0.3.1
+python releaseguard.py 0.4.0
 ```
 
 This checks ReleaseGuard's own draft. You should see `OK` for the manifest and changelog. The draft can pass before a tag exists.
@@ -67,6 +67,29 @@ This passes. Remove `--readme-version 1.2.3` and the old pin fails. A prerelease
 
 The scanner doesn't parse shell syntax, flags before package names, split commands, other package managers or arbitrary Markdown. A README without recognized references gets an informational line. Each input must be a regular UTF-8 file at most 1 MiB in size. A manifest line number appears only when the version key is unambiguous.
 
+## Check a supplied GitHub release export
+
+Use this check when you have a GitHub release record and want to compare its tag with an independently chosen commit. The example uses synthetic records included in this repository.
+
+```sh
+python releaseguard.py 1.2.3 tests/fixtures/ready --repo sample/boat --expect published --tags tests/fixtures/ready/tags.txt --release-evidence tests/fixtures/ready/release-annotated.json --commit 1111111111111111111111111111111111111111 --json
+```
+
+The export check runs in addition to the normal local tag checks. Supply `--tags` or `--git` for those checks. The expected tag is `v` followed by the exact target version. Pass a full 40-character lowercase commit SHA from the commit you intend to audit.
+
+Save a UTF-8 JSON object like the [lightweight example](tests/fixtures/ready/release-lightweight.json). Collect the GitHub.com records separately.
+
+| Field | Required data |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `repository` | GitHub.com `OWNER/REPO` from the source of the records. |
+| `captured_at` | Capture time in UTC, such as `2026-03-02T13:30:00Z`. |
+| `release` | `tag_name`, Boolean `draft` and `prerelease`, and `published_at`. A non-draft release needs a UTC publication timestamp no later than capture. |
+| `ref` | The exact GitHub ref record with `ref` and `object`. The object has a `type` and full lowercase `sha`. |
+| `tag_objects` | An empty array for a lightweight tag. For an annotated tag, include each tag object's own `sha` and its target `object`, in traversal order, up to eight records. The final target must be a commit. |
+
+A non-draft prerelease can match a published expectation. In the report, `release_evidence` is `OK` when the records match as captured, `FAIL` when they contradict the expectation, or `UNKNOWN` when evidence is missing or invalid. Both failure and unknown exit with code 1. The top-level publication status stays `unverified`. The export may be stale and ReleaseGuard cannot authenticate it. A release's `target_commitish` plays no role in the comparison.
+
 ## Output and exit codes
 
 | Finding | Meaning |
@@ -90,4 +113,4 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
-The 0.3.1 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+The 0.4.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).

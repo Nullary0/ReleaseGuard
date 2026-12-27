@@ -1,5 +1,10 @@
 # Changes
 
+## [0.4.0] - Development checkpoint
+
+- Check an optional GitHub release export offline against the expected repository, tag and commit.
+- Resolve lightweight and annotated tags from the supplied records and report agreement as captured.
+
 ## [0.3.1] - Development checkpoint
 
 - Require Git to confirm the project's worktree root before reading tags.
