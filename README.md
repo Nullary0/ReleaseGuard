@@ -39,13 +39,15 @@ python releaseguard.py 2.4.0 ../my-project --repo owner/my-project --expect publ
 | Option | What it changes |
 | --- | --- |
 | `--expect draft` | Default. The target tag is optional. |
-| `--expect published` | Require the exact tag `v2.4.0` for target `2.4.0`. Supply a tag source below. |
+| `--expect published` | Require the exact tag `v2.4.0` for target `2.4.0` in a local tag source. This does not confirm publication. |
 | `--git` | Read exact local tag names at the project's verified Git worktree root. Requires Git. |
 | `--tags FILE` | Read a UTF-8 snapshot with one short tag name per line, such as `v2.4.0`. The path is relative to the working directory. Use this or `--git`. |
-| `--repo OWNER/NAME` | Identify which GitHub release links belong to this project. |
+| `--repo OWNER/NAME` | Scope README release links and identify the expected repository in an optional release export. Does not verify the identity of the local checkout. |
 | `--readme-version VERSION` | Set a different expected version for README pins and links. |
+| `--release-evidence FILE` | Also check a saved GitHub release export. Requires `--expect published`, `--repo` and `--commit`. |
+| `--commit SHA` | Compare an independently chosen full lowercase commit SHA against the export; requires `--release-evidence`. |
 
-A local tag can be stale or missing from a shallow clone. ReleaseGuard checks tag names only. It cannot tell which commit shipped or whether GitHub, PyPI or npm published anything. It never fetches tags, changes versions or creates a release.
+A local tag can be stale or missing from a shallow clone. The local tag check compares names only; the optional export check compares supplied commit records as captured. Neither proves current publication on GitHub, PyPI or npm. ReleaseGuard never fetches tags, changes versions or creates a release.
 
 ### Keep the stable install command during a prerelease
 
@@ -75,7 +77,7 @@ Use this check when you have a GitHub release record and want to compare its tag
 python releaseguard.py 1.2.3 tests/fixtures/ready --repo sample/boat --expect published --tags tests/fixtures/ready/tags.txt --release-evidence tests/fixtures/ready/release-annotated.json --commit 1111111111111111111111111111111111111111 --json
 ```
 
-The export check runs in addition to the normal local tag checks. Supply `--tags` or `--git` for those checks. The expected tag is `v` followed by the exact target version. Pass a full 40-character lowercase commit SHA from the commit you intend to audit.
+The export check runs in addition to the normal local tag checks. Supply `--tags` or `--git` for those checks. The expected tag is `v` followed by the exact target version. Pass a full 40-character lowercase commit SHA from the commit you intend to audit. ReleaseGuard compares the supplied SHA to the export, not to the local Git HEAD or the contents of the audited files.
 
 Save a UTF-8 JSON object like the [lightweight example](tests/fixtures/ready/release-lightweight.json). Collect the GitHub.com records separately.
 
@@ -100,7 +102,7 @@ A non-draft prerelease can match a published expectation. In the report, `releas
 | `OK` | The check passed using the supplied evidence. |
 | `INFO` | An optional check or a note about the scan. |
 
-Exit code **0** means the required local checks passed. **1** means the report contains a `FAIL`, `INVALID` or `UNKNOWN`. **2** means the command needs correction.
+Exit code **0** means all required checks passed using the supplied evidence; publication remains unverified. **1** means the report contains a `FAIL`, `INVALID` or `UNKNOWN`. **2** means the command needs correction.
 
 ```sh
 python releaseguard.py --version
