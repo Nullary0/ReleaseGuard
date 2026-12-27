@@ -1,5 +1,10 @@
 # Changes
 
+## [0.5.0] - Development checkpoint
+
+- Add a local wheel with a releaseguard console command. The direct Python script remains available.
+- Check installed command behavior in a clean environment, including the offline release export examples.
+
 ## [0.4.0] - Development checkpoint
 
 - Check an optional GitHub release export offline against the expected repository, tag and commit.

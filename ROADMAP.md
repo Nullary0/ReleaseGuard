@@ -13,6 +13,8 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 
 - [x] **0.4.0** added opt-in GitHub release evidence with an explicit expected commit, bound tag records, and offline checks for lightweight and annotated tags. Local and exported checks are reported separately.
 
+- [x] **0.5.0** added a local wheel and an installed command. The wheel check compares text, JSON, version and exit codes with the direct script outside the checkout.
+
 ## In development
 
 - [ ] Review and validate the current checkpoint against the Ubuntu and Windows CI runs. Investigate changelog fences: a closing marker indented four spaces must stay inside the example; otherwise an example heading can hide an actual mismatching release heading.
@@ -25,7 +27,6 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 - [ ] **3. Candidate after the evidence rules settle — publish a copyable audit example for CI.** Use an explicit target and a local snapshot or Git checkout. Verify the example with a passing draft, a stale README pin that fails the job, and a shallow checkout that lacks required evidence. Include the exact exit codes and a way to review the JSON output in the job log. The example should require no secrets.
 - [ ] **4. Longer-term candidate — validate release exports from real collection workflows.** Pursue this only with a real, stable export format. An operator supplies the file offline and decides whether to trust its provenance. Test a correct repository, tag and commit, a contradictory record, and an incomplete record. Keep exported claims distinct from independent confirmation of publication. Commit-binding rules come first.
 - [ ] **5. Longer-term candidate — compare supported package metadata.** Start with one real build or dry-run manifest already produced by the project's tooling. Test agreement, a conflicting version and missing metadata. Document which formats are supported and preserve the distinction between package metadata and a published artifact. ReleaseGuard should consume local output without running package hooks or build scripts.
-- [ ] **6. Longer-term candidate — add an installed command.** Revisit once the CLI and JSON contract settle. Build and install from local artifacts in a clean environment. Check that the installed command and direct script have the same version, findings and exit codes for the documented passing and failing examples.
 
 ## Research / validation backlog
 

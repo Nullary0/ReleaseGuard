@@ -6,7 +6,7 @@ Use Python 3.11 or newer and Git. From the repository root, run
 
 ```sh
 python tests/test_cli.py -v
-python releaseguard.py 0.4.0
+python releaseguard.py 0.5.0
 ```
 
 The test script runs the CLI in subprocesses and uses temporary directories for Git tests. It fails on skipped tests or an empty suite.
@@ -16,3 +16,9 @@ Open pull requests against `dev`. Include the command, the observed result and a
 Maintainers use `beta` for reviewed candidates and `main` for stable work. A branch name or local tag alone does not confirm publication.
 
 Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+The wheel check builds locally and installs the wheel into a temporary virtual environment. Install the pinned build backend listed in the project metadata, then run
+
+```sh
+python tests/check_wheel.py
+```

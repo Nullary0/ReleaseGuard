@@ -7,7 +7,7 @@ Check the version you plan to ship against the files in a Python or Node project
 Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
-python releaseguard.py 0.4.0
+python releaseguard.py 0.5.0
 ```
 
 This checks ReleaseGuard's own draft. You should see `OK` for the manifest and changelog. The draft can pass before a tag exists.
@@ -26,6 +26,18 @@ FAIL README.md:3 - v1.2.4 absent from local evidence, check tag list or referenc
 ```
 
 This example exits with code 1 on purpose. Open the sample's [manifest](tests/fixtures/drift/package.json) and [README](tests/fixtures/drift/README.md) to compare them.
+
+## Install the command from a local wheel
+
+The script above is ready to use from a checkout. If you prefer a `releaseguard` command on your path, activate a Python 3.11 or newer virtual environment and run these commands from the checkout.
+
+```sh
+python -m pip wheel --no-deps --wheel-dir dist .
+python -m pip install --no-index --no-deps dist/releaseguard-0.5.0-py3-none-any.whl
+releaseguard --version
+```
+
+Building may download the pinned setuptools backend. If that version is already installed in the build environment, add `--no-index --no-build-isolation` to build offline. Installing a built wheel and running the audit require no network access or runtime dependencies. From the project you want to check, run `releaseguard 2.4.0` with your target version. The command accepts the same arguments as `python releaseguard.py`.
 
 ## Check your project
 
@@ -115,4 +127,4 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
-The 0.4.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+The 0.5.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
