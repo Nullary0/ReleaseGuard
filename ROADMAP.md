@@ -1,7 +1,27 @@
 # Roadmap
 
-The first review covers the 0.1.0 CLI, especially how it treats missing evidence and stable installation commands during prereleases.
+ReleaseGuard audits an explicit target version against local evidence. A passing check says what agrees in the supplied files and tag list. GitHub and registry publication remain unverified. Version numbers below describe proposed checkpoints and carry no dates.
 
-Next, collect small examples of missed pins and false alarms. Check whether common install flags or historical release links need a clearer rule before extending the scanner. Each new rule needs a failing example and a nearby example that should still pass.
+## Done
 
-Automatic version changes, tags and publishing are outside this project's scope.
+- [x] **0.1.0** checked static Python and Node manifest versions, the first release heading, recognized README pins and GitHub release links. Fixtures cover mismatches, missing tags and a prerelease that deliberately keeps the stable install pin. All 16 CLI tests passed locally and on Ubuntu and Windows. [Commit](https://github.com/Nullary0/ReleaseGuard/commit/c81afd68d9ed9d8bc71022da235c6e07899d5ce1) · [CI](https://github.com/Nullary0/ReleaseGuard/actions/runs/52057661934)
+- [x] **0.2.0** added the version command and deterministic JSON output. Reports distinguish invalid input, missing evidence and mismatches while keeping exit codes 0, 1 and 2. Added bounded file reads and tests for stale links, invalid snapshots and nonfinite JSON. All 22 CLI tests and the documented draft command passed on Ubuntu and Windows. [Commit](https://github.com/Nullary0/ReleaseGuard/commit/0a653cf9bbffdf186267ac60e84212ecb875fd42) · [CI](https://github.com/Nullary0/ReleaseGuard/actions/runs/52058294463)
+
+## In development
+
+- [ ] Review and validate the 0.2.0 checkpoint. Start from `dev`, run `python tests/test_cli.py -v` and `python releaseguard.py --json 0.2.0`, then compare the results with the recorded CI run. Finish when confirmed issues have a reproduction and backlog entry. This item tracks review.
+- [ ] Verify macOS when a runner is available. The original job was still queued at the last check. The separate manual workflow may require registration on the default branch. Mark this complete when logs from a known commit show the full CLI suite and documented draft command passing on macOS.
+
+## Planned
+
+- [ ] **1. Proposed 0.3 — tighten literal rules and diagnostics.** Start with small examples of actual missed pins and false positives. Keep static manifest versions and the first release heading tied to the explicit target. Test a historical changelog entry that matches the target while the latest entry differs. If a README exception is needed, scope it to the intentional reference and keep another stale pin failing in the same fixture. Preserve exit codes and test that human and JSON reports agree on each finding. Check that unusual input stays printable and JSON remains parseable.
+- [ ] **2. Proposed 0.4 — bind optional local evidence to a commit.** Specify which source, ref and commit each new input actually identifies. Start with a local annotated tag and a lightweight tag, and distinguish the tag object from the commit it names. A matching commit should pass, a different commit should produce a mismatch, and a name-only snapshot should leave the binding unknown. This depends on agreeing which commit the audit is meant to describe. Local agreement still leaves publication unverified.
+- [ ] **3. Candidate after the evidence rules settle — publish a copyable audit example for CI.** Use an explicit target and a local snapshot or Git checkout. Verify the example with a passing draft, a stale README pin that fails the job, and a shallow checkout that lacks required evidence. Include the exact exit codes and a way to review the JSON output in the job log. The example should require no secrets.
+- [ ] **4. Longer-term candidate — consume a trusted release export.** Pursue this only with a real, stable export format. An operator supplies the file offline and decides whether to trust its provenance. Test a correct repository, tag and commit, a contradictory record, and an incomplete record. Keep exported claims distinct from independent confirmation of publication. Commit-binding rules come first.
+- [ ] **5. Longer-term candidate — compare supported package metadata.** Start with one real build or dry-run manifest already produced by the project's tooling. Test agreement, a conflicting version and missing metadata. Document which formats are supported and preserve the distinction between package metadata and a published artifact. ReleaseGuard should consume local output without running package hooks or build scripts.
+- [ ] **6. Longer-term candidate — add an installed command.** Revisit once the CLI and JSON contract settle. Build and install from local artifacts in a clean environment. Check that the installed command and direct script have the same version, findings and exit codes for the documented passing and failing examples.
+
+## Deferred / out of scope
+
+- [ ] Automatic version bumps, tag creation, publishing and deployment are outside the audit's scope.
+- [ ] Live release or registry checks, credentials, network calls and broad shell or Markdown interpretation are deferred. Revisit parsing only when a concrete missed check justifies it.
