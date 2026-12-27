@@ -139,4 +139,6 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
+For the 0.6.0 development checkpoint, Ubuntu and Windows each passed 36 CLI tests and 12 checks of the installed command. macOS remains unverified. [CI results](https://github.com/Nullary0/ReleaseGuard/actions/runs/52073742510)
+
 The 0.6.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
