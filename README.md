@@ -7,7 +7,7 @@ Check the version you plan to ship against the files in a Python or Node project
 Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
-python releaseguard.py 0.5.0
+python releaseguard.py 0.5.1
 ```
 
 This checks ReleaseGuard's own draft. You should see `OK` for the manifest and changelog. The draft can pass before a tag exists.
@@ -33,7 +33,7 @@ The script above is ready to use from a checkout. If you prefer a `releaseguard`
 
 ```sh
 python -m pip wheel --no-deps --wheel-dir dist .
-python -m pip install --no-index --no-deps dist/releaseguard-0.5.0-py3-none-any.whl
+python -m pip install --no-index --no-deps dist/releaseguard-0.5.1-py3-none-any.whl
 releaseguard --version
 ```
 
@@ -127,4 +127,4 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
-The 0.5.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+The 0.5.1 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).

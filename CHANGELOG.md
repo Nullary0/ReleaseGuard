@@ -1,5 +1,9 @@
 # Changes
 
+## [0.5.1] - Development checkpoint
+
+- Keep headings inside changelog code examples hidden when a closing fence is indented by four or more spaces.
+
 ## [0.5.0] - Development checkpoint
 
 - Add a local wheel with a releaseguard console command. The direct Python script remains available.

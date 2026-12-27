@@ -131,6 +131,29 @@ class AuditTests(unittest.TestCase):
         out = self.audit("1.2.3", root, *REPO, code=1)
         self.assertIn("FAIL CHANGELOG.md:4 - first release expected 1.2.3, found 1.2.30", out)
 
+    def test_four_space_marker_keeps_heading_inside_fence(self):
+        root = self.copy_project()
+        shutil.copyfile(HERE / "fixtures/fence-changelog.md", root / "CHANGELOG.md")
+        out = self.audit("1.2.3", root, *REPO, "--expect", "published",
+                         "--tags", root / "tags.txt", code=1)
+        self.assertIn("FAIL CHANGELOG.md:5 - first release expected 1.2.3, found 1.2.4", out)
+        self.assertNotIn("CHANGELOG.md:3", out)
+
+    def test_fence_closure_requires_matching_marker_and_valid_indentation(self):
+        root = self.copy_project()
+        changelog = root / "CHANGELOG.md"
+        for marker in ("~", chr(96)):
+            for indent in range(4):
+                with self.subTest(marker=marker, indent=indent):
+                    wrong = chr(96) if marker == "~" else "~"
+                    close = " " * indent + marker * (4 + indent) + " \t"
+                    changelog.write_text("\n".join((
+                        marker * 4 + "markdown", wrong * 4, marker * 3,
+                        marker * 4 + " text", "## [9.9.9]", close, "## [1.2.3]",
+                    )))
+                    out = self.audit("1.2.3", root, *REPO, "--tags", root / "tags.txt")
+                    self.assertIn("OK CHANGELOG.md:7 - first release 1.2.3", out)
+
     def test_malformed_first_heading_blocks_older_valid_release(self):
         root = self.copy_project()
         changelog = root / "CHANGELOG.md"

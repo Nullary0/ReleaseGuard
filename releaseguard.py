@@ -11,7 +11,7 @@ import subprocess
 import tomllib
 from urllib.parse import unquote
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 MAX_FILE_BYTES = 1024 * 1024
 NUMBER = r"(?:0|[1-9][0-9]*)"
 IDENT = r"[A-Za-z0-9-]+"
@@ -168,7 +168,7 @@ def check_changelog(root, target, report):
     fence = None
     for n, line in enumerate(text.splitlines(), 1):
         if fence:
-            if re.fullmatch(fence, line.strip()):
+            if re.fullmatch(rf" {{0,3}}{fence}[ \t]*", line):
                 fence = None
             continue
         marker = re.match(r"^ {0,3}(\x60{3,}|~{3,})", line)

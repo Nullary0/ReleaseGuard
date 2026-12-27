@@ -39,7 +39,10 @@ def check_wheel(directory):
     passing = ("1.2.3", ready, *scope, "--tags", ready / "tags.txt")
     failing = ("1.2.3", drift, *scope, "--tags", drift / "tags.txt")
     evidence = (*passing, "--commit", "1" * 40)
+    fenced = shutil.copytree(ready, directory / "fenced project")
+    shutil.copyfile(fixtures / "fence-changelog.md", fenced / "CHANGELOG.md")
     cases = [
+        ("four-space fence", ("1.2.3", fenced, *scope, "--tags", fenced / "tags.txt"), 1),
         ("version", ("--version",), 0),
         ("text pass", passing, 0),
         ("JSON pass", ("--json", *passing), 0),

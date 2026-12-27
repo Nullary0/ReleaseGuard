@@ -15,6 +15,8 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 
 - [x] **0.5.0** added a local wheel and an installed command. The wheel check compares text, JSON, version and exit codes with the direct script outside the checkout.
 
+- [x] **0.5.1** fixed recognition of changelog closing fences and added direct and installed CLI regressions.
+
 ## In development
 
 - [ ] Review and validate the current checkpoint against the Ubuntu and Windows CI runs. Investigate changelog fences: a closing marker indented four spaces must stay inside the example; otherwise an example heading can hide an actual mismatching release heading.

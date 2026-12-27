@@ -6,7 +6,7 @@ Use Python 3.11 or newer and Git. From the repository root, run
 
 ```sh
 python tests/test_cli.py -v
-python releaseguard.py 0.5.0
+python releaseguard.py 0.5.1
 ```
 
 The test script runs the CLI in subprocesses and uses temporary directories for Git tests. It fails on skipped tests or an empty suite.
