@@ -1,0 +1,6 @@
+[project]
+name = "releaseguard"
+version = "0.1.0"
+description = "Audit a release version against local Python and Node project evidence"
+requires-python = ">=3.11"
+dependencies = []
