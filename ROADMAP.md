@@ -21,6 +21,17 @@ ReleaseGuard audits an explicit target version against local evidence. A passing
 - [ ] **5. Longer-term candidate — compare supported package metadata.** Start with one real build or dry-run manifest already produced by the project's tooling. Test agreement, a conflicting version and missing metadata. Document which formats are supported and preserve the distinction between package metadata and a published artifact. ReleaseGuard should consume local output without running package hooks or build scripts.
 - [ ] **6. Longer-term candidate — add an installed command.** Revisit once the CLI and JSON contract settle. Build and install from local artifacts in a clean environment. Check that the installed command and direct script have the same version, findings and exit codes for the documented passing and failing examples.
 
+## Research / validation backlog
+
+Keep a record of sources, representative fixtures, competitor comparison, a minimal proof of concept where needed, and a build/drop decision.
+
+- [ ] **Real tag/version drift cases.** Collect small redacted reproductions from public projects and compare against npm/Python versioning and GitHub release docs. Prioritize recurring failures rather than rare syntaxes; add a fixture before adding a rule.
+- [ ] **Published-release evidence.** Investigate explicit, read-only exported GitHub release/commit metadata and package registry metadata. Test missing tags, lightweight vs annotated tags, prereleases, and tag/commit mismatch. Only implement if evidence can be bound to the exact target without pretending local tags confirm publication.
+- [ ] **README pins versus legitimate historical references.** Sample real installation instructions, stable vs preview examples, pip/uv/npm/pnpm/lockfile commands, and links to older release notes. Build a clearer opt-in scoped rule if it materially reduces false positives; otherwise document the intentionally narrow parser.
+- [ ] **Package artifact preflight.** Compare existing tools such as publint, npm pack dry runs, Python wheels/sdists and release automation. Check whether a minimal, offline manifest comparison catches an uncovered problem without running packaging scripts or reading credentials. Do not duplicate mature packagers.
+- [ ] **Monorepos and additional ecosystems.** Evaluate actual requests and examples before supporting Cargo, Go, Maven or workspaces. Require an explicit release target and a meaningful fixture per ecosystem; postpone broad generic parsers.
+- [ ] **CI and report usefulness.** Trial the JSON/exit contract in a public synthetic release workflow. Determine whether concise Markdown or an installed command reduces setup friction; avoid a hosted service until real demand exists.
+
 ## Deferred / out of scope
 
 - [ ] Automatic version bumps, tag creation, publishing and deployment are outside the audit's scope.
