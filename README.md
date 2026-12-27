@@ -4,7 +4,7 @@ Check the version you plan to ship against the files in a Python or Node project
 
 ## Try it
 
-Use Python 3.11 or newer. Download the [dev branch](https://github.com/Nullary0/ReleaseGuard/tree/dev) and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
+Use Python 3.11 or newer. Download the [v0.6.0 source ZIP](https://github.com/Nullary0/ReleaseGuard/archive/refs/tags/v0.6.0.zip), extract it, and open a terminal in the folder containing `releaseguard.py`. Use `python3` or `py -3` in place of `python` if needed.
 
 ```sh
 python releaseguard.py 0.6.0
@@ -139,6 +139,6 @@ The `publication` value is always `unverified`. Use `tag_evidence.available` to 
 
 ## Project
 
-For the 0.6.0 development checkpoint, Ubuntu and Windows each passed 36 CLI tests and 12 checks of the installed command. macOS remains unverified. [CI results](https://github.com/Nullary0/ReleaseGuard/actions/runs/52073742510)
+For 0.6.0, Ubuntu and Windows each passed 36 CLI tests and 12 checks of the installed command. macOS remains unverified. [CI results](https://github.com/Nullary0/ReleaseGuard/actions/runs/52073742510)
 
-The 0.6.0 prototype is on `dev`. See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).
+See [changes](CHANGELOG.md), [plans](ROADMAP.md), [contributing](CONTRIBUTING.md), [conduct](CODE_OF_CONDUCT.md), [security](SECURITY.md) and the [MIT license](LICENSE).

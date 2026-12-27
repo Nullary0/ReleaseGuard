@@ -1,6 +1,6 @@
 # Changes
 
-## [0.6.0] - Development checkpoint
+## [0.6.0]
 
 - Add an optional offline wheel metadata check for stale or contradictory release artifacts.
 
