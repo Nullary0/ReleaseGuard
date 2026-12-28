@@ -75,7 +75,7 @@ This passes. Remove `--readme-version 1.2.3` and the old pin fails. A prerelease
 
 - Use [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) without a leading `v` for the target. Case, prerelease order and build metadata must match exactly. ReleaseGuard compares strings and does not translate Python version conventions.
 - Provide a static `[project].version` in [pyproject.toml](https://packaging.python.org/en/latest/specifications/pyproject-toml/) or a top-level `version` in [package.json](https://docs.npmjs.com/cli/v11/configuring-npm/package-json/). A dynamic Python version is unknown.
-- The first level-two heading in `CHANGELOG.md` after any `Unreleased` headings must begin with the version. Examples include `## [2.4.0] - 2026-03-01` and `## v2.4.0`. Fenced examples are skipped.
+- The first level-two heading in `CHANGELOG.md` after any `Unreleased` headings must begin with the version. Examples include `## [2.4.0] - 2026-03-01` and `## v2.4.0`. Top-level fenced examples are skipped. A backtick fence opener cannot contain another backtick after the fence marker.
 - `README.md` must exist. The line scanner looks for a project package as the first argument of `pip install name==X.Y.Z`, `pip3 install name==X.Y.Z`, `npm install name@X.Y.Z` or `npm i name@X.Y.Z`. It includes code examples and scoped npm names. Unrelated packages and unpinned commands can stay unchanged.
 - For GitHub URLs containing `/releases/tag/` or `/releases/download/`, supply `--repo`. Links for other projects are ignored. Every matching link needs a tag in local evidence, even during a draft. The scanner treats all such links as current, including links in historical notes.
 

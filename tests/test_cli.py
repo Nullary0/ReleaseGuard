@@ -155,6 +155,20 @@ class AuditTests(unittest.TestCase):
                     out = self.audit("1.2.3", root, *REPO, "--tags", root / "tags.txt")
                     self.assertIn("OK CHANGELOG.md:7 - first release 1.2.3", out)
 
+    def test_backticks_in_info_string_do_not_open_backtick_fence(self):
+        root = self.copy_project()
+        shutil.copyfile(HERE / "fixtures/invalid-backtick-opener.md", root / "CHANGELOG.md")
+        out = self.audit("1.2.3", root, *REPO, "--tags", root / "tags.txt", code=1)
+        self.assertIn("FAIL CHANGELOG.md:2 - first release expected 1.2.3, found 1.2.4", out)
+        self.assertNotIn("CHANGELOG.md:4", out)
+
+    def test_backticks_in_info_string_can_open_tilde_fence(self):
+        root = self.copy_project()
+        text = (HERE / "fixtures/invalid-backtick-opener.md").read_text()
+        (root / "CHANGELOG.md").write_text(text.replace(chr(96) * 3, "~~~"))
+        out = self.audit("1.2.3", root, *REPO, "--tags", root / "tags.txt")
+        self.assertIn("OK CHANGELOG.md:4 - first release 1.2.3", out)
+
     def test_malformed_first_heading_blocks_older_valid_release(self):
         root = self.copy_project()
         changelog = root / "CHANGELOG.md"

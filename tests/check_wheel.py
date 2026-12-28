@@ -54,7 +54,11 @@ def check_wheel(directory):
         manifest.write_text(manifest.read_text(encoding="utf-8").replace(version, newer_version, 1),
                             encoding="utf-8")
 
+    bad_opener = shutil.copytree(ready, directory / "invalid opener")
+    shutil.copyfile(fixtures / "invalid-backtick-opener.md", bad_opener / "CHANGELOG.md")
     cases = [
+        ("invalid backtick opener",
+         ("1.2.3", bad_opener, *scope, "--tags", bad_opener / "tags.txt"), 1),
         ("built wheel matches", (version, source, "--wheel", wheel), 0),
         ("stale built wheel", ("--json", newer_version, newer, "--wheel", wheel), 1),
         ("four-space fence", ("1.2.3", fenced, *scope, "--tags", fenced / "tags.txt"), 1),
