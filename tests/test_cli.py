@@ -348,6 +348,28 @@ class AuditTests(unittest.TestCase):
                 self.assertIn(f"{expected} wheel", out)
                 self.assertIn(message, out)
 
+    def test_multiple_wheels_report_all_inputs_in_order(self):
+        root = self.copy_project()
+        missing = root / "paper_boat-1.2.3-cp311-cp311-win_amd64.whl"
+        wheels = []
+        for version in ("1.2.2", "1.2.3"):
+            path = root / f"paper_boat-{version}-py3-none-any.whl"
+            with ZipFile(path, "w", ZIP_DEFLATED) as wheel:
+                wheel.writestr(f"paper_boat-{version}.dist-info/METADATA",
+                               f"Metadata-Version: 2.4\nName: paper-boat\nVersion: {version}\n")
+            wheels.append(path)
+        args = ("1.2.3", root, *REPO, "--tags", root / "tags.txt")
+        args += tuple(value for path in (missing, *wheels) for value in ("--wheel", path))
+        text = self.audit(*args, code=1)
+        findings = json.loads(self.audit("--json", *args, code=1))["findings"]
+        wheel_findings = [item for item in findings if item["check"] == "wheel_metadata"]
+        self.assertEqual([item["status"] for item in wheel_findings], ["UNKNOWN", "FAIL", "OK"])
+        for index, (item, path) in enumerate(zip(wheel_findings, (missing, *wheels)), 1):
+            self.assertEqual(item["location"], f"wheel #{index} ({ascii(path.name)})")
+            self.assertIn(f"{item['status']} {item['location']} - {item['message']}", text)
+        self.audit("1.2.3", root, *REPO, "--tags", root / "tags.txt",
+                   "--wheel", wheels[-1], "--wheel", wheels[-1])
+
     def test_wheel_metadata_guards(self):
         root = self.copy_project()
         path = root / "paper_boat-1.2.3-py3-none-any.whl"

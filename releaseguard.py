@@ -495,7 +495,8 @@ def main():
     parser.add_argument("--readme-version", type=version, help="intentional alternate README pin")
     parser.add_argument("--repo", help="GitHub OWNER/NAME for README release links")
     parser.add_argument("--release-evidence", type=Path, help="require an offline GitHub release export")
-    parser.add_argument("--wheel", type=Path, help="check the METADATA in a local Python wheel")
+    parser.add_argument("--wheel", type=Path, action="append", default=[],
+                        help="check a local Python wheel (repeat for more wheels)")
     parser.add_argument("--commit", help="expected full lowercase commit SHA for the release export")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--tags", type=Path, help="local UTF-8 tag snapshot")
@@ -520,9 +521,10 @@ def main():
     check_readme(args, names, tags, report)
     if args.release_evidence is not None:
         check_release_export(args, report)
-    if args.wheel is not None:
-        status, message = audit_wheel(args.wheel, args.target, names.get("pip"))
-        report.add(status, "wheel", message, check="wheel_metadata")
+    for index, wheel in enumerate(args.wheel, 1):
+        status, message = audit_wheel(wheel, args.target, names.get("pip"))
+        location = "wheel" if len(args.wheel) == 1 else f"wheel #{index} ({ascii(wheel.name)})"
+        report.add(status, location, message, check="wheel_metadata")
     return report.finish(args, source_name, tags)
 
 
