@@ -177,6 +177,9 @@ def check_changelog(root, target, report):
             continue
         marker = re.match(r"^ {0,3}(\x60{3,}|~{3,})", line)
         if marker:
+            # Backtick fences cannot have backticks in the info string.
+            if marker[1].startswith("\x60") and "\x60" in line[marker.end():]:
+                continue
             fence = marker[1][0] + "{" + str(len(marker[1])) + ",}"
             continue
         heading = re.fullmatch(r" {0,3}##(?:[ \t]+(.*))?", line)
