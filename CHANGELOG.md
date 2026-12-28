@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- Check multiple local wheels in one audit by repeating the wheel option. Report each result in input order.
+
 ## [0.6.0] - Development checkpoint
 
 - Add an optional offline wheel metadata check for stale or contradictory release artifacts.

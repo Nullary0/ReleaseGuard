@@ -56,6 +56,8 @@ def check_wheel(directory):
 
     cases = [
         ("built wheel matches", (version, source, "--wheel", wheel), 0),
+        ("wheel batch keeps missing result",
+         ("--json", version, source, "--wheel", directory / wheel.name, "--wheel", wheel), 1),
         ("stale built wheel", ("--json", newer_version, newer, "--wheel", wheel), 1),
         ("four-space fence", ("1.2.3", fenced, *scope, "--tags", fenced / "tags.txt"), 1),
         ("version", ("--version",), 0),

@@ -114,6 +114,14 @@ python releaseguard.py 0.6.0 --wheel dist/releaseguard-0.6.0-py3-none-any.whl
 
 The check compares the wheel filename and top-level `.dist-info/METADATA` against the exact release target. It also compares the distribution name with the Python manifest when present. A stale wheel can fail while the source files pass.
 
+Repeat the option to check a batch, for example when you built wheels for several platforms.
+
+```sh
+python releaseguard.py 2.4.0 --wheel dist/sample-2.4.0-cp311-cp311-win_amd64.whl --wheel dist/sample-2.4.0-cp311-cp311-manylinux_2_28_x86_64.whl
+```
+
+The audit lists each wheel in command-line order. A missing, invalid or mismatching wheel fails the batch, and later files are still checked.
+
 The audit reads one metadata member. It supports stored or deflated data, wheels up to 16 MiB and 4,096 members, and metadata up to 256 KiB. A Python version that needs PEP 440 normalization, such as `1.2.3rc1`, yields `UNKNOWN`. The check cannot verify the wheel's payload or publication. It reads the metadata without extracting files, installing the wheel or running build code. See the [wheel format](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) and [Core Metadata specification](https://packaging.python.org/en/latest/specifications/core-metadata/).
 
 ## Output and exit codes
